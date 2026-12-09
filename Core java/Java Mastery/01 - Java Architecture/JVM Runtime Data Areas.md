@@ -1,58 +1,68 @@
-# JVM Runtime Data Areas
+---
+topic: Java Architecture
+module: 01 - Java Architecture
+tags: [java, jvm, memory, heap, stack, metaspace]
+---
 
-The JVM specification distinguishes runtime data areas by their behavior and sharing. Some are per-thread and some are shared. Implementations can arrange them differently from a diagram.
+# 🧠 JVM Runtime Data Areas
+
+> [!IMPORTANT]
+> **Mental Model:** JVM memory is split into **Shared Areas** (visible to all threads: **Heap** and **Method Area**) and **Per-Thread Areas** (isolated per thread: **Java Stack**, **PC Register**, and **Native Method Stack**).
 
 ```mermaid
 flowchart TB
-  subgraph Shared[Shared across JVM threads]
-    HEAP[Heap<br/>objects and arrays]
-    METHOD[Method area concept<br/>class structures and runtime constant pools]
+  subgraph Shared["Shared Across All JVM Threads"]
+    HEAP["Heap<br/>(Objects & Arrays)"]
+    METHOD["Method Area / Metaspace<br/>(Class metadata & Runtime Constant Pool)"]
   end
-  subgraph T1[Thread 1]
-    PC1[PC register]
-    ST1[Java stack<br/>frame → frame → frame]
-    NS1[Native method stack, if used]
+  subgraph T1["Thread 1 (Private)"]
+    PC1["PC Register"]
+    ST1["Java Stack<br/>(Frame → Frame → Frame)"]
+    NS1["Native Method Stack"]
   end
-  subgraph T2[Thread 2]
-    PC2[PC register]
-    ST2[Java stack<br/>frame → frame]
-    NS2[Native method stack, if used]
+  subgraph T2["Thread 2 (Private)"]
+    PC2["PC Register"]
+    ST2["Java Stack<br/>(Frame → Frame)"]
+    NS2["Native Method Stack"]
   end
   ST1 --> HEAP
   ST2 --> HEAP
-  METHOD -. class metadata informs execution .-> ST1
-  METHOD -. class metadata informs execution .-> ST2
+  METHOD -. "class metadata" .-> ST1
+  METHOD -. "class metadata" .-> ST2
 ```
 
-## Area overview
+## Area Overview
 
-| Area | Sharing | Typical contents / purpose | Typical failure |
-|---|---|---|---|
-| Heap | Shared | Objects and arrays | `OutOfMemoryError` if allocation cannot be satisfied |
-| Method area | Shared (specification concept) | Per-class structures, method data/code and runtime constant pools | `OutOfMemoryError` if implementation cannot meet allocation |
-| Java stack | One per thread | Frames for Java method invocations | `StackOverflowError` or `OutOfMemoryError` in certain conditions |
-| PC register | One per thread | Current JVM instruction position for a Java method | No direct application-level capacity error |
-| Native method stack | Per thread or implementation-specific | Support for native method execution | Stack-related errors can occur |
+| Area | Sharing | Typical Contents / Purpose | Typical Failure |
+| :--- | :--- | :--- | :--- |
+| **Heap** | **Shared** | Objects and arrays | `OutOfMemoryError` (Java heap space) |
+| **Method Area** | **Shared** *(spec concept)* | Per-class structures, method code, runtime constant pools | `OutOfMemoryError` (Metaspace) |
+| **Java Stack** | **Per Thread** | Stack frames for active Java method invocations | `StackOverflowError` or `OutOfMemoryError` |
+| **PC Register** | **Per Thread** | Current bytecode instruction address for that thread | No direct app-level capacity error |
+| **Native Stack** | **Per Thread** *(impl-specific)* | Supports native (`JNI` / C) method execution | Stack-related errors |
 
-The JVM specification defines the runtime areas and possible errors; specific JVMs choose how to implement and size them. Details: [[Stack vs Heap and Stack Frames]] and [[Method Area, Metaspace, PC Register and Native Stack]].
+> [!NOTE]
+> The JVM specification defines these logical areas and error conditions; concrete JVMs (like HotSpot) choose how to implement and size them. Dive deeper: [[Stack vs Heap and Stack Frames]] and [[Method Area, Metaspace, PC Register and Native Stack]].
 
-## Reference paths through the areas
+## Reference Paths Through the Areas
 
-A thread's frame can hold a reference in its local-variable array. That reference can reach a heap object, which in turn refers to other objects. Static/class data can form other long-lived paths to objects. Reachability is why object lifetime cannot be inferred only from lexical scope. See [[GC Roots, Reachability and Circular References]].
+A thread's stack frame holds a local variable containing a **reference** (pointer) to an object on the **Heap**. That heap object can reference other objects, and `static` fields in class metadata can hold long-lived references too. Object lifetime is determined by **reachability** from GC Roots—not lexical scope alone. See [[GC Roots, Reachability and Circular References]].
 
-## Common misconceptions
+## Common Misconceptions
 
-- **“There is one stack for the whole JVM.”** Each Java thread has its own Java stack.
-- **“The heap belongs to one thread.”** The heap is shared, although applications must still manage thread safety for shared mutable objects.
-- **“Every JVM has the same memory layout.”** The specification defines logical areas; implementation details differ.
-- **“All memory exhaustion means heap OOM.”** Metaspace/native memory, thread stacks, direct buffers and other resources can fail separately.
+> [!WARNING]
+> - **“There is one stack for the whole JVM.”** Every Java thread gets its own private Java stack.
+> - **“The heap belongs to one thread.”** The heap is shared—which is why shared mutable state requires synchronization.
+> - **“Every JVM has the exact same memory layout.”** The spec defines logical areas; implementations differ.
+> - **“All `OutOfMemoryError` errors mean Heap is full.”** Metaspace, thread stacks, or direct native buffers can also exhaust memory independently.
 
-## Interview checks
+## Interview Checks
 
-**Q: Which runtime areas are per-thread?**  
-A: Each thread has its own PC register and Java stack; native method stack arrangements depend on implementation.
-
-**Q: Which areas are shared?**  
-A: The heap and method area are shared among threads.
+> [!QUESTION]
+> **Q: Which runtime areas are per-thread?**
+> Each thread has its own **PC Register** and **Java Stack** (and typically its own Native Method Stack).
+>
+> **Q: Which areas are shared?**
+> The **Heap** and **Method Area** are shared across all threads.
 
 **Next:** [[Stack vs Heap and Stack Frames]] · [[Method Area, Metaspace, PC Register and Native Stack]]

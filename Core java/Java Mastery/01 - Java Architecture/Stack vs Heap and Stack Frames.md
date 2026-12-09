@@ -1,35 +1,61 @@
-# Stack vs Heap and Stack Frames
+---
+topic: Java Architecture
+module: 01 - Java Architecture
+tags: [java, jvm, stack, heap, frames, memory]
+---
 
-## Per-thread stack and shared heap
+# 📦 Stack vs Heap and Stack Frames
 
-Each Java thread has its own JVM stack. A method invocation creates a **frame** on that thread's stack; returning from the method removes that frame. Objects and arrays are allocated from the shared heap in the standard JVM memory model. A local reference can be stored in a frame while the referenced object lives on the heap.
+> [!IMPORTANT]
+> **Mental Model:** Every Java thread gets its own **JVM Stack** (a LIFO pile of method **Frames**), while all threads share one **Heap** (where objects and arrays live). Local variables hold *references* in the frame; the actual objects live on the Heap.
+
+## Per-Thread Stack and Shared Heap
 
 ```mermaid
 flowchart LR
-  subgraph ThreadA[Thread A stack]
-    A1[main frame: local ref -> object]
-    A2[work frame: parameters and locals]
+  subgraph ThreadA["Thread A Stack (Private)"]
+    A1["main() frame: local ref → object"]
+    A2["work() frame: params & locals"]
   end
-  subgraph ThreadB[Thread B stack]
-    B1[run frame: parameters and locals]
+  subgraph ThreadB["Thread B Stack (Private)"]
+    B1["run() frame: params & locals"]
   end
-  subgraph Heap[Shared heap]
-    O1[Person object]
-    O2[Array object]
+  subgraph Heap["Shared Heap"]
+    O1["Person Object"]
+    O2["Array Object"]
   end
   A1 --> O1
   A2 --> O2
 ```
 
-The diagram is conceptual: compilers and JVM implementations may optimize storage, and references need not be simple raw memory addresses.
+> [!NOTE]
+> This diagram is conceptual: JIT compilers and JVM implementations may optimize storage (e.g., scalar replacement / escape analysis), and references need not be raw memory addresses.
 
-## Stack frame parts
+## Stack Frame Anatomy
 
-Each frame has a **local variable array** (parameters and local values), an **operand stack** (temporary instruction values), and **frame data** (runtime bookkeeping, including constant-pool references, return handling and exception dispatch). Slot layout follows JVM rules; `long` and `double` use two local-variable slots in the class-file model. Exact physical representation varies.
+```mermaid
+flowchart TB
+  subgraph Frame["Stack Frame (Created per Method Call, Popped on Return)"]
+    LVA["1. Local Variable Array<br/>(this, parameters, local variables)"]
+    OS["2. Operand Stack<br/>(LIFO workspace for bytecode ops)"]
+    FD["3. Frame Data<br/>(Constant pool ref, return address, exception table)"]
+  end
+```
 
-A call pushes a frame; normal or exceptional return pops it. Deep or unbounded recursion can exhaust a thread's stack and cause `StackOverflowError`.
+- A method call **pushes** a frame; normal or exceptional return **pops** it.
+- `long` and `double` occupy **two** local-variable slots in the class-file model.
+- Deep or unbounded recursion exhausts the thread's stack and throws `StackOverflowError`.
 
-## Complete example
+## Stack vs Heap Comparison
+
+| Property | Stack | Heap |
+| :--- | :--- | :--- |
+| **Ownership** | One per thread (private) | Shared across all application threads |
+| **Contents** | Frames, parameters, locals, temporary state | Objects and arrays |
+| **Lifetime** | Frame lasts until method returns | Object lives while reachable from GC roots |
+| **Common Error** | `StackOverflowError` | `OutOfMemoryError: Java heap space` |
+
+## Complete Example
 
 Save as `FrameDemo.java`:
 
@@ -54,34 +80,30 @@ public class FrameDemo {
 }
 ```
 
-Run `javac FrameDemo.java` and `java FrameDemo`.
-
-Expected output:
+Run `javac FrameDemo.java` and `java FrameDemo`:
 
 ```text
 Total: 15
 Box value: 10
 ```
 
-`main` has a local reference `item`; `add` receives a copy of that reference in its own frame. Both references designate the same `Box`. Java passes arguments by value, including reference values.
+> [!TIP]
+> `main` has a local reference `item`; `add` receives a **copy of that reference** in its own frame. Both point to the same `Box` on the Heap. **Java always passes arguments by value** (including reference values).
 
-| Property | Stack | Heap |
-|---|---|---|
-| Ownership | One per thread | Shared by application threads |
-| Typical contents | Frames, parameters, locals and temporary state | Objects and arrays |
-| Lifetime | A frame normally lasts until its method returns | An object remains while reachable, then may be collected |
-| Common failure | `StackOverflowError` | `OutOfMemoryError: Java heap space` (among other OOM types) |
+## Common Misconceptions
 
-## Common misconceptions
+> [!WARNING]
+> - **“Primitives are always on the stack.”** Local primitives can use frame slots, but primitive *fields* live inside their containing object on the Heap.
+> - **“Java passes objects by reference.”** Java passes the *reference value by value*. Reassigning a parameter never reassigns the caller's variable, though mutating the object's fields is visible.
+> - **“Stack and heap are one shared pool.”** Thread stacks are isolated per thread; the Heap is shared.
 
-- **“Primitive values are always on the stack.”** A primitive local may use a frame slot, but primitive fields belong to their containing object/class storage; optimizations can transform storage.
-- **“Java passes objects by reference.”** Java passes the reference value by value. Reassigning a parameter does not reassign the caller's variable, though mutation through the shared reference is visible.
-- **“Stack and heap are one shared pool.”** Thread stacks are distinct; heap is shared.
+## Interview Checks
 
-## Interview checks
-
-**Q: Where does a reference live?** A local reference commonly lives in a frame's local-variable array; a field reference is stored with its containing object or class data. The referenced object is conceptually on the heap.
-
-**Q: What happens when a method returns?** Its frame is removed from the current thread's stack and any return value is passed to the caller.
+> [!QUESTION]
+> **Q: Where does a reference live?**
+> A local reference lives in a frame's local-variable array; a field reference lives inside its containing object or class data. The referenced object itself lives on the Heap.
+>
+> **Q: What happens when a method returns?**
+> Its frame is popped from the current thread's stack, and any return value is handed back to the caller's frame.
 
 **Next:** [[JVM Runtime Data Areas]] · [[Method Area, Metaspace, PC Register and Native Stack]]

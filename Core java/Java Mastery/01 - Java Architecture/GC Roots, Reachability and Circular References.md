@@ -1,31 +1,35 @@
-# Garbage Collection, GC Roots, Reachability and Circular References
+---
+topic: Java Architecture
+module: 01 - Java Architecture
+tags: [java, jvm, gc, garbage-collection, memory-leaks]
+---
 
-## Garbage collection
+# ♻️ GC Roots, Reachability and Circular References
 
-Java's garbage collector automatically reclaims heap storage for objects that are no longer reachable from live references. Algorithms and collection timing vary by JVM and collector. `System.gc()` is only a request/hint; it does not guarantee immediate collection.
-
-## GC roots and reachability
-
-Typical root sources include references from active thread stacks, static fields of live classes, and certain JVM/runtime references (including JNI handles). The exact root set is runtime-dependent. Starting from roots, the collector traces references. Reachable objects are retained; unreachable objects are eligible for reclamation.
+> [!IMPORTANT]
+> **Mental Model:** Java's Garbage Collector is a **tracing collector**, not a reference counter. It starts from **GC Roots** (live thread stacks, static fields, JNI handles) and keeps everything reachable. Any object graph with **no path from a GC Root**—even a circular reference—is eligible for collection.
 
 ```mermaid
 flowchart LR
-  ROOT[GC roots: live stack / static / runtime refs] --> A[Object A]
-  A --> B[Object B]
-  ROOT --> C[Object C]
-  X[Object X] --> Y[Object Y]
+  ROOT["GC Roots<br/>(Live Stacks, Static Fields, JNI)"] --> A["Object A"]
+  A --> B["Object B"]
+  ROOT --> C["Object C"]
+  X["Object X"] --> Y["Object Y"]
   Y --> X
-  style X fill:#fdd,stroke:#b00
-  style Y fill:#fdd,stroke:#b00
+  style X fill:#7f1d1d,stroke:#ef4444,color:#fef2f2
+  style Y fill:#7f1d1d,stroke:#ef4444,color:#fef2f2
 ```
 
-`A`, `B` and `C` are reachable from roots. `X` and `Y` refer to each other but have no path from a root, so the cycle is unreachable and can be collected.
+- **Reachable (`A`, `B`, `C`):** Connected to a GC Root → **Retained**.
+- **Unreachable Cycle (`X ↔ Y`):** Refer to each other, but have **no path from any GC Root** → **Eligible for GC**.
 
-## Circular references are not a problem
+## Garbage Collection & GC Roots
 
-Tracing collectors do not rely on simple reference counts. A cycle alone does not keep objects alive. Conversely, one accidental long-lived reference from a static field or collection can keep a large object graph reachable.
+- **Typical GC Roots:** Local variables/parameters on active thread stacks, `static` fields of loaded classes, active threads, and JNI/runtime handles.
+- **`System.gc()`** is only a *hint/request*—it never guarantees immediate garbage collection.
+- **Why circular references don't leak:** Tracing collectors walk from roots rather than relying on simple reference counts, so isolated cycles are safely reclaimed.
 
-## Small reachability example
+## Small Reachability Example
 
 ```java
 class Node {
@@ -38,8 +42,11 @@ public class ReachabilityDemo {
         Node second = new Node();
         first.next = second;
         second.next = first;
+
+        // Break the only paths from main's stack frame
         first = null;
         second = null;
+
         System.out.println("Cycle is now unreachable from these locals");
     }
 }
@@ -51,25 +58,35 @@ Expected output:
 Cycle is now unreachable from these locals
 ```
 
-The program does not prove when collection occurs. If no other root reaches the nodes, the cycle is eligible for collection.
+> [!NOTE]
+> Setting `first = null` and `second = null` makes the `first ↔ second` cycle *eligible* for collection—the exact timing of GC remains nondeterministic.
 
-## Memory pressure and leaks
+## Memory Pressure and Real Java Memory Leaks
 
-Java can still have memory leaks: objects remain reachable even though the application no longer needs them. Examples include unbounded caches, listeners never removed, and static collections retaining request objects. Eventually allocation can fail with an `OutOfMemoryError`.
+> [!TIP]
+> **Yes, Java can still leak memory!** A Java memory leak happens when objects are **no longer needed** by your business logic, yet **remain reachable** from a GC Root:
+> - Unbounded `static` caches or `HashMap`s that never evict entries
+> - Event listeners / callbacks registered and never removed
+> - `ThreadLocal` variables not cleared in thread pools (e.g., Tomcat/Spring Boot worker threads)
 
-## Common misconceptions
+## Common Misconceptions
 
-- **“GC runs as soon as a reference is set to `null`.”** The object becomes eligible only if no other path reaches it; collection timing is nondeterministic.
-- **“Circular references prevent collection.”** Unreachable cycles can be reclaimed by tracing garbage collectors.
-- **“Java cannot leak memory.”** Unintended reachable objects can accumulate.
-- **“`System.gc()` guarantees collection.”** It does not.
+> [!WARNING]
+> - **“GC runs the instant a reference becomes `null`.”** It only makes the object *eligible* (if no other path reaches it); collection timing is nondeterministic.
+> - **“Circular references prevent collection.”** Tracing GCs reclaim unreachable cycles easily.
+> - **“Java cannot leak memory.”** Unintended reachable references accumulate until `OutOfMemoryError`.
+> - **“`System.gc()` forces immediate collection.”** It is strictly a hint.
 
-## Interview checks
+## Interview Checks
 
-**Q: What are GC roots?** Runtime references from which the collector begins reachability analysis, such as live thread and static/runtime references.
-
-**Q: Can two objects that reference each other be collected?** Yes, if no live root can reach either object.
-
-**Q: Define a Java memory leak.** Memory retained by objects that remain reachable although the application no longer needs them.
+> [!QUESTION]
+> **Q: What are GC roots?**
+> Runtime references where reachability tracing begins—such as live thread stack variables, static fields of live classes, and JNI/runtime handles.
+>
+> **Q: Can two objects that reference each other be collected?**
+> Yes—if no live GC root can reach either object, the entire cycle is collected.
+>
+> **Q: Define a Java memory leak.**
+> Memory retained by objects that remain reachable from GC roots even though the application no longer needs them.
 
 **Next:** [[JVM Runtime Data Areas]] · [[Java Execution Lifecycle]]

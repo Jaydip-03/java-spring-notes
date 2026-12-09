@@ -1,24 +1,55 @@
-# Class Loading, Linking and Initialization
+---
+topic: Java Architecture
+module: 01 - Java Architecture
+tags: [java, classloader, linking, initialization, jvm]
+---
 
-The JVM does not need to load every class at process startup. Classes are typically loaded when first actively used, though the exact timing can vary where the specification permits.
+# 🔄 Class Loading, Linking and Initialization
+
+> [!IMPORTANT]
+> **Mental Model:** The JVM loads classes **on demand** (lazily) when first actively used—not all at startup. Every loaded class passes through three distinct phases: **Loading → Linking → Initialization**.
+
+```mermaid
+flowchart LR
+    L["1. Loading<br/>(ClassLoader reads .class)"] --> V["2a. Verification<br/>(Bytecode safety check)"]
+    V --> P["2b. Preparation<br/>(Static fields = defaults)"]
+    P --> R["2c. Resolution<br/>(Symbolic → Direct refs)"]
+    R --> I["3. Initialization<br/>(Static blocks & values run)"]
+```
 
 ## 1. Loading
 
-A **class loader** locates a class representation and creates the JVM's runtime class description. The built-in loader hierarchy commonly delegates from the platform/application loaders to a parent; custom class loaders can load classes from other sources. A class is identified at runtime by its binary name and defining class loader, so the same name from different defining loaders can represent distinct types.
+A **ClassLoader** locates a class representation and creates the JVM's runtime `Class` description. The built-in loader hierarchy commonly delegates upward to a parent before attempting to load locally; custom class loaders can load classes from networks, databases, or encrypted archives.
+
+```mermaid
+flowchart BT
+    APP["Application ClassLoader<br/>(Classpath / App classes)"] -->|"delegates to"| PLT["Platform ClassLoader<br/>(JDK modules)"]
+    PLT -->|"delegates to"| BOOT["Bootstrap ClassLoader<br/>(java.lang.*, core JDK)"]
+```
+
+> [!NOTE]
+> At runtime, a class is uniquely identified by **both** its binary name **and** its defining ClassLoader—the same class name loaded by two different loaders represents two distinct types.
 
 ## 2. Linking
 
-Linking has three conceptual steps:
-
-1. **Verification:** checks that class-file structure and bytecode obey JVM constraints, protecting runtime integrity.
-2. **Preparation:** allocates static fields and assigns default values (for example, numeric zero and `null`). Constant-valued static fields may receive their values during preparation as permitted by the specification.
-3. **Resolution:** turns symbolic references in the constant pool into direct references. Resolution may be lazy.
+| Sub-Step | What Happens | Key Detail |
+| :--- | :--- | :--- |
+| **1. Verification** | Checks that `.class` structure and bytecode obey JVM safety constraints | Protects runtime integrity |
+| **2. Preparation** | Allocates memory for `static` fields and assigns **default values** (`0`, `false`, `null`) | Compile-time `static final` constants may be set here |
+| **3. Resolution** | Turns symbolic references in the Constant Pool into direct memory references | May happen lazily when an instruction executes |
 
 ## 3. Initialization
 
-Initialization executes class initialization code: static field initializers and static initializer blocks in textual order, along with superclass initialization where required. It is triggered by active uses such as creating an instance, invoking a declared static method, assigning a declared static field, or reading a non-constant static field. Compile-time constant reads do not necessarily trigger initialization.
+Executes class initialization code: `static` field initializers and `static { ... }` blocks in **textual order**, along with superclass initialization first.
+
+Triggered by **active uses**:
+- Creating an instance (`new`)
+- Invoking a declared `static` method
+- Assigning or reading a non-constant `static` field *(compile-time constants do not necessarily trigger initialization)*
 
 ## Demonstration
+
+Save as `StartupOrder.java`, then run `javac StartupOrder.java` and `java StartupOrder`:
 
 ```java
 class Parent {
@@ -40,8 +71,6 @@ public class StartupOrder extends Parent {
 }
 ```
 
-Save as `StartupOrder.java`, then `javac StartupOrder.java` and `java StartupOrder`.
-
 Expected output:
 
 ```text
@@ -51,21 +80,23 @@ StartupOrder block
 main: 7
 ```
 
-The static initialization is performed once per class (more precisely, per runtime class identity/defining loader) and is synchronized so other threads do not observe a partially initialized class.
+Static initialization runs **once** per runtime class identity and is **synchronized** by the JVM so other threads never observe a partially initialized class.
 
-## Common misconceptions
+## Common Misconceptions
 
-- **“Every class loads before `main`.”** Classes can be loaded as needed.
-- **“Loading, linking and initialization are one operation.”** They are distinct phases; parts of linking and resolution can happen lazily.
-- **“Static fields start with their explicit initializer immediately.”** Preparation first provides default values; initialization runs the explicit initialization code.
-- **“A class name alone uniquely identifies a type.”** Its defining class loader matters too.
+> [!WARNING]
+> - **“Every class loads before `main`.”** Classes are typically loaded on demand.
+> - **“Loading, linking and initialization are one operation.”** They are distinct phases; parts of linking/resolution can be lazy.
+> - **“Static fields get their explicit values immediately.”** Preparation first assigns defaults (`0`/`null`); Initialization runs explicit initializers.
+> - **“A class name alone uniquely identifies a type.”** Its defining ClassLoader matters too.
 
-## Interview checks
+## Interview Checks
 
-**Q: Name the linking stages.**  
-A: Verification, preparation and resolution.
-
-**Q: What is the difference between preparation and initialization?**  
-A: Preparation establishes static storage and default values; initialization runs class initialization code and explicit static initializers.
+> [!QUESTION]
+> **Q: Name the linking stages.**
+> Verification, Preparation, and Resolution.
+>
+> **Q: What is the difference between Preparation and Initialization?**
+> Preparation allocates static storage and assigns default values; Initialization executes static initializers and static blocks.
 
 **Next:** [[Compilation and Bytecode]] · [[Java Execution Lifecycle]]

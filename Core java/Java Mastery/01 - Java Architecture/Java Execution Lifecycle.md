@@ -1,41 +1,51 @@
-# Java Execution Lifecycle
+---
+topic: Java Architecture
+module: 01 - Java Architecture
+tags: [java, jvm, lifecycle, execution, javac]
+---
 
-## End-to-end overview
+# 🚀 Java Execution Lifecycle
+
+> [!IMPORTANT]
+> **Mental Model:** Running a Java app is a two-stage journey: **Compile Time** (`javac` turns `.java` into `.class` bytecode) and **Runtime** (`java` starts the JVM, loads/links/initializes classes on demand, executes `main`, JIT-optimizes hot paths, and runs GC).
+
+## End-to-End Overview
 
 ```mermaid
 flowchart TD
-  SRC[Write .java source] --> COMPILE[javac parses, checks and compiles]
-  COMPILE --> CLASS[.class files: bytecode and metadata]
-  CLASS --> LAUNCH[java launcher starts JVM and selects entry class]
-  LAUNCH --> LOAD[Load required classes]
-  LOAD --> LINK[Link: verify, prepare, resolve]
-  LINK --> INIT[Initialize classes on active use]
-  INIT --> MAIN[Invoke main(String[] args)]
-  MAIN --> ENGINE[Execution engine interprets bytecode]
-  ENGINE --> PROFILE[Collect runtime execution profile]
-  PROFILE --> HOT{Frequently executed code?}
-  HOT -->|yes| JIT[JIT compiles/optimizes hot code]
-  HOT -->|no| ENGINE
+  SRC["1. Write .java source"] --> COMPILE["2. javac parses, checks & compiles"]
+  COMPILE --> CLASS["3. .class files (bytecode + metadata)"]
+  CLASS --> LAUNCH["4. java launcher starts JVM & entry class"]
+  LAUNCH --> LOAD["5. Load required classes (ClassLoader)"]
+  LOAD --> LINK["6. Link: Verify → Prepare → Resolve"]
+  LINK --> INIT["7. Initialize classes on active use"]
+  INIT --> MAIN["8. Invoke main(String[] args)"]
+  MAIN --> ENGINE["9. Execution Engine interprets bytecode"]
+  ENGINE --> PROFILE["Collect runtime execution profile"]
+  PROFILE --> HOT{"Hot code?"}
+  HOT -->|"Yes"| JIT["JIT compiles & optimizes"]
+  HOT -->|"No"| ENGINE
   JIT --> ENGINE
-  ENGINE --> GC[GC reclaims unreachable heap objects as needed]
-  GC --> EXIT[Application completes / JVM exits]
+  ENGINE --> GC["GC reclaims unreachable heap objects"]
+  GC --> EXIT["App completes / JVM exits"]
 ```
 
-This is a practical model, not a guarantee that every class goes through each step at the same time. Loading and linking can be lazy, execution strategies vary, and garbage collection may happen zero or many times during a short run.
+> [!NOTE]
+> This is a practical model—loading and linking can be lazy, execution strategies vary, and garbage collection may run zero or many times during execution.
 
-## Walkthrough
+## Step-by-Step Walkthrough
 
-1. **Write source:** create `.java` files with declarations and statements.
-2. **Compile:** `javac` checks syntax and types, then creates `.class` files.
-3. **Launch:** `java ClassName` (or a suitable JAR/module invocation) starts the runtime and locates the entry point.
-4. **Load and link:** required classes are loaded; bytecode is verified, static storage prepared, and symbolic references resolved as needed.
-5. **Initialize:** active use causes class initialization, including static field initializers and blocks.
-6. **Enter `main`:** for a standard class launch, the launcher invokes the recognized `public static void main(String[] args)` entry point.
-7. **Execute:** method calls create frames, bytecode is interpreted, and frequently executed code may be JIT-compiled.
-8. **Manage memory:** objects live in the heap model; the collector can reclaim objects unreachable from GC roots.
-9. **Finish:** when non-daemon application work is complete (or termination is requested), the JVM shuts down and releases process resources.
+1. **Write Source:** Create `.java` files with classes, fields, and methods.
+2. **Compile:** `javac` checks syntax and types, then emits `.class` files.
+3. **Launch:** `java ClassName` (or a JAR/module) starts the JVM and locates the entry class.
+4. **Load & Link:** Required classes are loaded; bytecode is verified, static storage prepared, and symbolic references resolved.
+5. **Initialize:** Active use triggers static field initializers and `static { ... }` blocks.
+6. **Enter `main`:** The launcher invokes `public static void main(String[] args)`.
+7. **Execute:** Method calls push stack frames, bytecode is interpreted, and hot paths are JIT-compiled.
+8. **Manage Memory:** Objects live on the Heap; GC reclaims objects unreachable from GC roots.
+9. **Finish:** When all non-daemon threads complete, the JVM shuts down and releases OS resources.
 
-## Complete lifecycle example
+## Complete Lifecycle Example
 
 Save as `LifecycleDemo.java`:
 
@@ -59,9 +69,9 @@ public class LifecycleDemo {
 }
 ```
 
-Compile, inspect and run:
+Compile, inspect, and run:
 
-```text
+```bash
 javac LifecycleDemo.java
 javap -c LifecycleDemo
 java LifecycleDemo
@@ -75,19 +85,24 @@ Expected runtime output:
 3. Hello from bytecode execution
 ```
 
-Invoking `Greeting.message()` triggers `Greeting` initialization at that point. `javac` typically creates separate class files for `Greeting` and `LifecycleDemo`; inspect the former with `javap -c Greeting`.
+> [!TIP]
+> Notice the order! `LifecycleDemo.main` starts *first* (`2. main started`), and `Greeting` is only initialized (`1. Greeting initialized`) when `Greeting.message()` is actively called.
 
-## Common misconceptions
+## Common Misconceptions
 
-- **“The compiler runs the program.”** Compilation produces class files; the JVM executes them later.
-- **“All classes are loaded and initialized before `main`.”** Many are loaded/initialized only as needed.
-- **“GC is the final step after `main`.”** GC can happen during execution; shutdown does not require collecting every object first.
-- **“JIT changes Java program results.”** Correct optimizations preserve specified program behavior.
+> [!WARNING]
+> - **“The compiler runs the program.”** Compilation produces `.class` files; the JVM executes them later.
+> - **“All classes load and initialize before `main`.”** Classes are loaded and initialized lazily on active use.
+> - **“GC is the final step after `main`.”** GC runs dynamically during execution whenever needed.
+> - **“JIT changes program results.”** Valid JIT optimizations always preserve specified Java semantics.
 
-## Interview checks
+## Interview Checks
 
-**Q: Describe Java execution from `.java` to output.** Compile source to class-file bytecode, launch a JVM, load/link/initialize needed classes, invoke the entry method, execute bytecode (possibly JIT compile hot paths), and allow GC to reclaim unreachable objects during runtime as needed.
-
-**Q: When can static initialization occur?** During class initialization, commonly triggered by active use; it need not happen for every class before `main` begins.
+> [!QUESTION]
+> **Q: Describe Java execution from `.java` to output.**
+> `javac` compiles source to `.class` bytecode → `java` launches the JVM → ClassLoader loads/links/initializes classes on demand → JVM invokes `main` → Execution Engine interprets & JIT-compiles hot code → GC manages heap memory until exit.
+>
+> **Q: When does static initialization occur?**
+> During class initialization, triggered by first active use—not necessarily before `main` begins.
 
 **Next:** [[JDK, JRE and JVM]] · [[Compilation and Bytecode]] · [[Class Loading, Linking and Initialization]]

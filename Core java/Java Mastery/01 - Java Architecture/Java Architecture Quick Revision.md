@@ -1,51 +1,63 @@
-# Java Architecture Quick Revision
+---
+topic: Java Architecture
+module: 01 - Java Architecture
+type: revision
+tags: [java, jvm, revision, interview-prep]
+---
 
-## One-minute revision sheet
+# ⚡ Java Architecture Quick Revision
 
-- **JDK:** development tools plus runtime components; includes `javac`, `java` and `javap`.
-- **JRE:** conceptual runtime libraries/support plus JVM; separate packaging is less common in modern JDK distributions.
-- **JVM:** loads, verifies and executes class files; implementations are host-specific.
-- **Compilation:** `javac X.java` creates `.class` bytecode; `javap -c X` disassembles it; `java X` launches it.
-- **Class lifecycle:** loading → linking (verification, preparation, resolution) → initialization.
-- **Execution:** interpreter can start code; JIT may compile hot paths to native code and optimize using runtime data.
-- **Runtime areas:** per-thread Java stacks and PC registers; shared heap and method-area concept; native method stacks may be used.
-- **Frames:** local-variable array, operand stack and frame data; a call pushes a frame and return pops it.
-- **Heap vs stack:** objects/arrays are conceptually heap allocated; each thread has its own stack of frames.
-- **Metaspace:** HotSpot's native-memory implementation for class metadata; not identical to the JVM method-area concept.
-- **GC:** tracing begins at GC roots; unreachable objects are eligible for reclamation; unreachable cycles can be collected.
-- **Lifecycle:** source → bytecode → JVM launch → load/link/init → `main` → interpret/JIT → GC as needed → exit.
+> [!IMPORTANT]
+> **End-to-End Flow:** `.java` Source → `javac` → `.class` Bytecode → JVM Launch → Load / Link / Initialize → `main()` → Interpret / JIT → GC → Exit.
 
-## Commands to remember
+## 1. One-Minute Revision Sheet
 
-```text
-javac Hello.java
-java Hello
-javap -c Hello
-java -cp out Hello
+| Topic | Key Takeaway |
+| :--- | :--- |
+| **JDK** | Dev tools (`javac`, `java`, `javap`) + Runtime |
+| **JRE** | Runtime libraries + JVM *(rarely packaged separately in modern JDKs)* |
+| **JVM** | Loads, verifies, and executes `.class` bytecode *(host-specific)* |
+| **Compilation** | `javac X.java` → `.class` bytecode; `javap -c X` disassembles it |
+| **Class Lifecycle** | **Loading** → **Linking** *(Verify → Prepare → Resolve)* → **Initialization** |
+| **Execution Engine** | **Interpreter** (fast startup) + **JIT Compiler** (compiles hot paths to native code) |
+| **Runtime Areas** | **Per-thread:** Java Stack, PC Register, Native Stack • **Shared:** Heap, Method Area |
+| **Stack Frames** | **Local Variable Array**, **Operand Stack**, **Frame Data** (pushed on call, popped on return) |
+| **Heap vs Stack** | Objects/arrays live on **Heap**; thread-private method frames live on **Stack** |
+| **Metaspace** | HotSpot's native-memory implementation for class metadata *(not the Method Area spec)* |
+| **GC** | Tracing from **GC Roots**; unreachable objects & unreachable cycles are collected |
+
+## 2. Commands to Remember
+
+```bash
+javac Hello.java          # compile source -> Hello.class
+java Hello                # run on JVM
+javap -c Hello            # inspect bytecode instructions
+java -cp out Hello        # run with custom classpath
 ```
 
-## Interview flash questions
+## 3. Interview Flash Questions
 
-1. **Does Java compile to machine code?** `javac` emits JVM class-file bytecode; a JVM may interpret it and/or JIT-compile code to host machine code.
-2. **What are the linking phases?** Verification, preparation and resolution.
-3. **Where are objects and references?** Objects/arrays are conceptually on the heap; reference values can be in locals, fields or arrays.
-4. **Is Java pass-by-reference?** No. It passes values; an object argument's value is a reference.
-5. **Can an unreachable cycle be collected?** Yes. Liveness is determined by reachability from roots, not reference counting alone.
-6. **Does `System.gc()` force collection?** No, it is only a request/hint.
-7. **Is Metaspace the method area?** No. Method area is a specification concept; Metaspace is a HotSpot implementation.
-8. **What causes `StackOverflowError`?** Commonly excessively deep recursion or otherwise exhausted thread stack.
-9. **When do static initializers run?** During class initialization, triggered by active use, with specification-defined exceptions such as compile-time constant reads.
-10. **What is platform independence?** Compatible JVMs on different hosts can execute the same class-file format, subject to API and environment compatibility.
+> [!QUESTION]
+> 1. **Does Java compile to machine code?** `javac` emits JVM `.class` bytecode; the JVM interprets it and/or JIT-compiles hot paths to host machine code.
+> 2. **What are the linking phases?** Verification, Preparation, and Resolution.
+> 3. **Where are objects and references?** Objects/arrays live on the Heap; reference values live in local variables, fields, or arrays.
+> 4. **Is Java pass-by-reference?** No—Java passes arguments **by value** (for objects, it passes the reference value).
+> 5. **Can an unreachable cycle be collected?** Yes—reachability from GC Roots determines liveness, not reference counting.
+> 6. **Does `System.gc()` force collection?** No, it is only a hint/request.
+> 7. **Is Metaspace the method area?** No—Method Area is the JVM spec concept; Metaspace is HotSpot's native-memory implementation.
+> 8. **What causes `StackOverflowError`?** Excessively deep or infinite recursion exhausting a thread's stack.
+> 9. **When do static initializers run?** During Class Initialization on first active use *(except compile-time constant reads)*.
+> 10. **What is platform independence?** Compatible JVMs on different OSes can execute the same `.class` bytecode format.
 
-## Self-check
+## 4. Self-Check
 
 - [ ] Explain the complete lifecycle without notes.
-- [ ] Compile, run and disassemble a small Java class.
+- [ ] Compile, run, and disassemble a small Java class (`javac`, `java`, `javap -c`).
 - [ ] Draw a stack frame and label its three parts.
 - [ ] Explain why an unreachable object cycle can be collected.
-- [ ] Distinguish method area, heap and HotSpot Metaspace.
-- [ ] Practice the interview questions aloud; continue practical revision and interview practice.
+- [ ] Distinguish Method Area, Heap, and HotSpot Metaspace.
+- [ ] Practice the interview questions aloud.
 
-## Topic links
+## Topic Links
 
 [[Java Architecture]] · [[JDK, JRE and JVM]] · [[Compilation and Bytecode]] · [[Class Loading, Linking and Initialization]] · [[Interpreter and JIT Compiler]] · [[JVM Runtime Data Areas]] · [[Stack vs Heap and Stack Frames]] · [[Method Area, Metaspace, PC Register and Native Stack]] · [[GC Roots, Reachability and Circular References]] · [[Java Execution Lifecycle]]
